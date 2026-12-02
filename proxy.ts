@@ -1,10 +1,10 @@
 // ============================================================
-// middleware.ts — Penjaga Halaman (Route Guard)
+// proxy.ts — Penjaga Halaman (Route Guard / Next.js 16 Proxy)
 // ============================================================
 // Penjelasan untuk pemula:
-// Middleware adalah kode yang berjalan SEBELUM halaman dimuat.
-// Fungsinya: memeriksa apakah user sudah login atau belum,
-// lalu memutuskan apakah user boleh mengakses halaman tersebut.
+// Proxy (sebelumnya bernama middleware) adalah kode yang berjalan
+// SEBELUM halaman dimuat. Fungsinya memeriksa apakah user sudah login
+// atau belum, lalu memutuskan apakah user boleh mengakses halaman tersebut.
 //
 // Contoh:
 // - User belum login coba akses /booking → redirect ke /login
@@ -15,15 +15,33 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-export async function middleware(request: NextRequest) {
+let sudahWarnSupabase = false
+
+export async function proxy(request: NextRequest) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+  // Jika Supabase belum dikonfigurasi, lewati pengecekan auth agar website tidak crash
+  if (!supabaseUrl || !supabaseAnonKey) {
+    if (!sudahWarnSupabase) {
+      console.warn(
+        '\n⚠️  [PIPHT RENT] NEXT_PUBLIC_SUPABASE_URL atau NEXT_PUBLIC_SUPABASE_ANON_KEY belum dikonfigurasi di .env.local.\n' +
+        '    Website tetap berjalan tanpa autentikasi Supabase sementara.\n' +
+        '    Lihat panduan di: supabase/PANDUAN_SETUP.md\n'
+      )
+      sudahWarnSupabase = true
+    }
+    return NextResponse.next({ request })
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   })
 
-  // Buat koneksi Supabase di middleware
+  // Buat koneksi Supabase di proxy
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    supabaseUrl,
+    supabaseAnonKey,
     {
       cookies: {
         getAll() {
@@ -101,7 +119,7 @@ export async function middleware(request: NextRequest) {
   return supabaseResponse
 }
 
-// Tentukan halaman mana yang diproses oleh middleware ini
+// Tentukan halaman mana yang diproses oleh proxy ini
 // (jangan proses file statis dan gambar — tidak perlu dicek)
 export const config = {
   matcher: [

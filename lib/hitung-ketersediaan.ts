@@ -28,26 +28,27 @@ export async function cekKetersediaanHT(params: {
   error?: string
 }> {
   try {
-    const supabase = await createServerClient()
+    const supabase = await createServerClient();
 
     // Panggil SQL Function cek_ketersediaan_ht yang sudah kita buat di Supabase
-    const { data, error } = await supabase.rpc('cek_ketersediaan_ht', {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data, error } = await (supabase as any).rpc("cek_ketersediaan_ht", {
       p_ht_unit_id: params.htUnitId,
       p_tanggal_mulai: params.tanggalMulai,
       p_tanggal_selesai: params.tanggalSelesai,
       p_booking_id_exclude: params.bookingIdExclude ?? null,
-    })
+    });
 
     if (error) {
-      console.error('Error cek ketersediaan:', error)
-      return { stokTersedia: 0, tersedia: false, error: error.message }
+      console.error("Error cek ketersediaan:", error);
+      return { stokTersedia: 0, tersedia: false, error: error.message };
     }
 
-    const stokTersedia = data as number
+    const stokTersedia = data as number;
     return {
       stokTersedia,
       tersedia: stokTersedia > 0,
-    }
+    };
   } catch (err) {
     console.error('Error tidak terduga:', err)
     return { stokTersedia: 0, tersedia: false, error: 'Terjadi kesalahan sistem' }
@@ -117,3 +118,5 @@ export async function generateKodeBooking(): Promise<string> {
 
   return data as string
 }
+
+
