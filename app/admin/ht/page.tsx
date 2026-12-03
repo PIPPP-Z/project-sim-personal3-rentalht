@@ -7,13 +7,13 @@ import Navbar from '@/components/customer/Navbar'
 import Footer from '@/components/customer/Footer'
 import { createClient } from '@/lib/supabase-browser'
 
-interface AdminHtUnit {
-  id: string
-  name: string
-  brand: string | null
-  daily_rate: number
-  total_stock: number
-  description: string | null
+interface AdminPerangkatHt {
+  id_perangkat: string
+  model_seri: string
+  tipe_frekuensi: string | null
+  tarif_perhari: number
+  stok_tersedia: number
+  deskripsi: string | null
 }
 
 export default function AdminHtPage() {
@@ -22,16 +22,24 @@ export default function AdminHtPage() {
 
   const [checkingAuth, setCheckingAuth] = useState(true)
   const [authorized, setAuthorized] = useState(false)
-  const [units, setUnits] = useState<AdminHtUnit[]>([])
+  const [units, setUnits] = useState<AdminPerangkatHt[]>([])
   const [drafts, setDrafts] = useState<
-    Record<string, { name: string; brand: string; daily_rate: number; total_stock: number }>
+    Record<
+      string,
+      {
+        model_seri: string
+        tipe_frekuensi: string
+        tarif_perhari: number
+        stok_tersedia: number
+      }
+    >
   >({})
 
-  const [name, setName] = useState('')
-  const [brand, setBrand] = useState('WLN')
-  const [dailyRate, setDailyRate] = useState('25000')
-  const [totalStock, setTotalStock] = useState('6')
-  const [description, setDescription] = useState('')
+  const [modelSeri, setModelSeri] = useState('')
+  const [tipeFrekuensi, setTipeFrekuensi] = useState('UHF 400-470 MHz')
+  const [tarifPerhari, setTarifPerhari] = useState('25000')
+  const [stokTersedia, setStokTersedia] = useState('6')
+  const [deskripsi, setDeskripsi] = useState('')
   const [creating, setCreating] = useState(false)
   const [savingId, setSavingId] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -40,9 +48,11 @@ export default function AdminHtPage() {
   async function fetchUnits() {
     setErrorMsg(null)
     const { data, error } = await supabase
-      .from('ht_units')
-      .select('*')
-      .order('daily_rate', { ascending: true })
+      .from('perangkat_ht')
+      .select(
+        'id_perangkat, model_seri, tipe_frekuensi, tarif_perhari, stok_tersedia, deskripsi'
+      )
+      .order('tarif_perhari', { ascending: true })
 
     if (error) {
       setErrorMsg(error.message || 'Gagal memuat daftar unit HT.')
@@ -50,19 +60,24 @@ export default function AdminHtPage() {
       return
     }
 
-    const list = (data as AdminHtUnit[] | null) ?? []
+    const list = (data as AdminPerangkatHt[] | null) ?? []
     setUnits(list)
 
     const nextDrafts: Record<
       string,
-      { name: string; brand: string; daily_rate: number; total_stock: number }
+      {
+        model_seri: string
+        tipe_frekuensi: string
+        tarif_perhari: number
+        stok_tersedia: number
+      }
     > = {}
     for (const u of list) {
-      nextDrafts[u.id] = {
-        name: u.name,
-        brand: u.brand || 'WLN',
-        daily_rate: Number(u.daily_rate),
-        total_stock: Number(u.total_stock),
+      nextDrafts[u.id_perangkat] = {
+        model_seri: u.model_seri,
+        tipe_frekuensi: u.tipe_frekuensi || 'UHF 400-470 MHz',
+        tarif_perhari: Number(u.tarif_perhari),
+        stok_tersedia: Number(u.stok_tersedia),
       }
     }
     setDrafts(nextDrafts)
@@ -112,30 +127,36 @@ export default function AdminHtPage() {
     setErrorMsg(null)
     setInfoMsg(null)
 
-    const rateNum = Number(dailyRate)
-    const stockNum = Number(totalStock)
+    const rateNum = Number(tarifPerhari)
+    const stockNum = Number(stokTersedia)
 
-    if (!name.trim() || Number.isNaN(rateNum) || rateNum <= 0 || Number.isNaN(stockNum) || stockNum < 0) {
-      setErrorMsg('Lengkapi nama unit, tarif harian valid, dan stok unit.')
+    if (
+      !modelSeri.trim() ||
+      Number.isNaN(rateNum) ||
+      rateNum <= 0 ||
+      Number.isNaN(stockNum) ||
+      stockNum < 0
+    ) {
+      setErrorMsg('Lengkapi model/nama unit, tarif harian valid, dan stok unit.')
       return
     }
 
     setCreating(true)
 
-    const { error } = await supabase.from('ht_units').insert({
-      name: name.trim(),
-      brand: brand.trim() || 'WLN',
-      daily_rate: rateNum,
-      total_stock: stockNum,
-      description: description.trim() || null,
+    const { error } = await supabase.from('perangkat_ht').insert({
+      model_seri: modelSeri.trim(),
+      tipe_frekuensi: tipeFrekuensi.trim() || 'UHF 400-470 MHz',
+      tarif_perhari: rateNum,
+      stok_tersedia: stockNum,
+      deskripsi: deskripsi.trim() || null,
     } as never)
 
     if (error) {
       setErrorMsg(error.message || 'Gagal menambah unit HT.')
     } else {
       setInfoMsg('Unit HT baru berhasil ditambahkan.')
-      setName('')
-      setDescription('')
+      setModelSeri('')
+      setDeskripsi('')
       await fetchUnits()
     }
 
@@ -151,14 +172,14 @@ export default function AdminHtPage() {
     setInfoMsg(null)
 
     const { error } = await supabase
-      .from('ht_units')
+      .from('perangkat_ht')
       .update({
-        name: d.name.trim(),
-        brand: d.brand.trim() || 'WLN',
-        daily_rate: Number(d.daily_rate),
-        total_stock: Number(d.total_stock),
+        model_seri: d.model_seri.trim(),
+        tipe_frekuensi: d.tipe_frekuensi.trim() || 'UHF 400-470 MHz',
+        tarif_perhari: Number(d.tarif_perhari),
+        stok_tersedia: Number(d.stok_tersedia),
       } as never)
-      .eq('id', unitId)
+      .eq('id_perangkat', unitId)
 
     if (error) {
       setErrorMsg(error.message || 'Gagal menyimpan perubahan unit.')
@@ -253,15 +274,15 @@ export default function AdminHtPage() {
                       htmlFor="htName"
                       className="block text-xs font-semibold text-gray-700 mb-1"
                     >
-                      Nama Unit / Paket
+                      Model / Nama Unit / Paket
                     </label>
                     <input
                       id="htName"
                       type="text"
                       required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Contoh: WLN KD-C1"
+                      value={modelSeri}
+                      onChange={(e) => setModelSeri(e.target.value)}
+                      placeholder="Contoh: WLN KD-C1 Ultra Thin"
                       className="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-sm focus:border-[#173D2D] focus:outline-none"
                     />
                   </div>
@@ -272,13 +293,14 @@ export default function AdminHtPage() {
                         htmlFor="htBrand"
                         className="block text-xs font-semibold text-gray-700 mb-1"
                       >
-                        Merek
+                        Tipe Frekuensi
                       </label>
                       <input
                         id="htBrand"
                         type="text"
-                        value={brand}
-                        onChange={(e) => setBrand(e.target.value)}
+                        value={tipeFrekuensi}
+                        onChange={(e) => setTipeFrekuensi(e.target.value)}
+                        placeholder="UHF 400-470 MHz"
                         className="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-sm focus:border-[#173D2D] focus:outline-none"
                       />
                     </div>
@@ -288,15 +310,15 @@ export default function AdminHtPage() {
                         htmlFor="htStock"
                         className="block text-xs font-semibold text-gray-700 mb-1"
                       >
-                        Total Stok
+                        Stok Tersedia
                       </label>
                       <input
                         id="htStock"
                         type="number"
                         min={0}
                         required
-                        value={totalStock}
-                        onChange={(e) => setTotalStock(e.target.value)}
+                        value={stokTersedia}
+                        onChange={(e) => setStokTersedia(e.target.value)}
                         className="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-sm focus:border-[#173D2D] focus:outline-none"
                       />
                     </div>
@@ -315,8 +337,8 @@ export default function AdminHtPage() {
                       min={1000}
                       step={500}
                       required
-                      value={dailyRate}
-                      onChange={(e) => setDailyRate(e.target.value)}
+                      value={tarifPerhari}
+                      onChange={(e) => setTarifPerhari(e.target.value)}
                       className="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-sm focus:border-[#173D2D] focus:outline-none"
                     />
                   </div>
@@ -331,8 +353,8 @@ export default function AdminHtPage() {
                     <textarea
                       id="htDesc"
                       rows={3}
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
+                      value={deskripsi}
+                      onChange={(e) => setDeskripsi(e.target.value)}
                       className="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-sm focus:border-[#173D2D] focus:outline-none"
                     />
                   </div>
@@ -353,31 +375,31 @@ export default function AdminHtPage() {
                 </h2>
 
                 {units.map((u) => {
-                  const d = drafts[u.id] ?? {
-                    name: u.name,
-                    brand: u.brand || 'WLN',
-                    daily_rate: Number(u.daily_rate),
-                    total_stock: Number(u.total_stock),
+                  const d = drafts[u.id_perangkat] ?? {
+                    model_seri: u.model_seri,
+                    tipe_frekuensi: u.tipe_frekuensi || 'UHF 400-470 MHz',
+                    tarif_perhari: Number(u.tarif_perhari),
+                    stok_tersedia: Number(u.stok_tersedia),
                   }
-                  const saving = savingId === u.id
+                  const saving = savingId === u.id_perangkat
 
                   return (
                     <div
-                      key={u.id}
+                      key={u.id_perangkat}
                       className="rounded-xl border border-gray-200/80 bg-[#F5F6F4]/60 p-4 space-y-3"
                     >
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-[11px] font-semibold text-gray-600 mb-1">
-                            Nama Unit
+                            Model / Nama Unit
                           </label>
                           <input
                             type="text"
-                            value={d.name}
+                            value={d.model_seri}
                             onChange={(e) =>
                               setDrafts((prev) => ({
                                 ...prev,
-                                [u.id]: { ...d, name: e.target.value },
+                                [u.id_perangkat]: { ...d, model_seri: e.target.value },
                               }))
                             }
                             className="w-full rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm"
@@ -385,15 +407,18 @@ export default function AdminHtPage() {
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-gray-600 mb-1">
-                            Merek
+                            Tipe Frekuensi
                           </label>
                           <input
                             type="text"
-                            value={d.brand}
+                            value={d.tipe_frekuensi}
                             onChange={(e) =>
                               setDrafts((prev) => ({
                                 ...prev,
-                                [u.id]: { ...d, brand: e.target.value },
+                                [u.id_perangkat]: {
+                                  ...d,
+                                  tipe_frekuensi: e.target.value,
+                                },
                               }))
                             }
                             className="w-full rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm"
@@ -405,18 +430,21 @@ export default function AdminHtPage() {
                         <div className="flex flex-wrap gap-3">
                           <div>
                             <label className="block text-[11px] font-semibold text-gray-600 mb-1">
-                              Stok Total
+                              Stok Tersedia
                             </label>
                             <input
                               type="number"
                               min={0}
-                              value={d.total_stock}
+                              value={d.stok_tersedia}
                               onChange={(e) =>
                                 setDrafts((prev) => ({
                                   ...prev,
-                                  [u.id]: {
+                                  [u.id_perangkat]: {
                                     ...d,
-                                    total_stock: Math.max(0, Number(e.target.value) || 0),
+                                    stok_tersedia: Math.max(
+                                      0,
+                                      Number(e.target.value) || 0
+                                    ),
                                   },
                                 }))
                               }
@@ -431,13 +459,16 @@ export default function AdminHtPage() {
                               type="number"
                               min={0}
                               step={500}
-                              value={d.daily_rate}
+                              value={d.tarif_perhari}
                               onChange={(e) =>
                                 setDrafts((prev) => ({
                                   ...prev,
-                                  [u.id]: {
+                                  [u.id_perangkat]: {
                                     ...d,
-                                    daily_rate: Math.max(0, Number(e.target.value) || 0),
+                                    tarif_perhari: Math.max(
+                                      0,
+                                      Number(e.target.value) || 0
+                                    ),
                                   },
                                 }))
                               }
@@ -449,7 +480,7 @@ export default function AdminHtPage() {
                         <button
                           type="button"
                           disabled={saving}
-                          onClick={() => handleSaveUnit(u.id)}
+                          onClick={() => handleSaveUnit(u.id_perangkat)}
                           className="rounded-lg bg-[#173D2D] hover:bg-[#22543F] disabled:opacity-50 text-white text-xs font-semibold px-4 py-2 transition-colors cursor-pointer"
                         >
                           {saving ? 'Menyimpan...' : 'Simpan Perubahan'}

@@ -8,13 +8,13 @@ import Footer from '@/components/customer/Footer'
 import HTVisualPlaceholder from '@/components/customer/HTVisualPlaceholder'
 import { createClient } from '@/lib/supabase-browser'
 
-interface HtUnitDetail {
-  id: string
-  name: string
-  brand: string | null
-  daily_rate: number
-  total_stock: number
-  description: string | null
+interface PerangkatHtDetail {
+  id_perangkat: string
+  model_seri: string
+  tipe_frekuensi: string | null
+  tarif_perhari: number
+  stok_tersedia: number
+  deskripsi: string | null
 }
 
 function getTodayDateInput(): string {
@@ -45,10 +45,9 @@ function hitungDurasiHari(start: string, end: string): number {
 }
 
 export default function HtDetailClient({ id: unitId }: { id: string }) {
-
   const supabase = useMemo(() => createClient(), [])
 
-  const [unit, setUnit] = useState<HtUnitDetail | null>(null)
+  const [unit, setUnit] = useState<PerangkatHtDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -59,7 +58,7 @@ export default function HtDetailClient({ id: unitId }: { id: string }) {
   const [availableStock, setAvailableStock] = useState<number>(0)
   const [checkingStock, setCheckingStock] = useState(false)
 
-  // 1. Ambil data unit berdasarkan ID
+  // 1. Ambil data unit berdasarkan id_perangkat
   useEffect(() => {
     if (!unitId) return
     let active = true
@@ -70,9 +69,11 @@ export default function HtDetailClient({ id: unitId }: { id: string }) {
       setNotFound(false)
 
       const { data, error } = await supabase
-        .from('ht_units')
-        .select('*')
-        .eq('id', unitId)
+        .from('perangkat_ht')
+        .select(
+          'id_perangkat, model_seri, tipe_frekuensi, tarif_perhari, stok_tersedia, deskripsi'
+        )
+        .eq('id_perangkat', unitId)
         .single()
 
       if (!active) return
@@ -81,9 +82,9 @@ export default function HtDetailClient({ id: unitId }: { id: string }) {
         setNotFound(true)
         setUnit(null)
       } else {
-        const detail = data as HtUnitDetail
+        const detail = data as PerangkatHtDetail
         setUnit(detail)
-        setAvailableStock(detail.total_stock)
+        setAvailableStock(detail.stok_tersedia)
       }
 
       setLoading(false)
@@ -110,7 +111,7 @@ export default function HtDetailClient({ id: unitId }: { id: string }) {
     async function checkAvailability() {
       setCheckingStock(true)
       const { data, error } = await supabase.rpc('cek_ketersediaan_ht', {
-        p_ht_unit_id: unit!.id,
+        p_ht_unit_id: unit!.id_perangkat,
         p_tanggal_mulai: startDate,
         p_tanggal_selesai: endDate,
         p_booking_id_exclude: null,
@@ -126,7 +127,7 @@ export default function HtDetailClient({ id: unitId }: { id: string }) {
           return Math.min(Math.max(1, prev), safeStock)
         })
       } else {
-        setAvailableStock(unit!.total_stock)
+        setAvailableStock(unit!.stok_tersedia)
       }
 
       setCheckingStock(false)
@@ -150,13 +151,13 @@ export default function HtDetailClient({ id: unitId }: { id: string }) {
 
   const estimatedTotal = useMemo(() => {
     if (!unit || !dateValid) return 0
-    return Number(unit.daily_rate) * quantity * days
+    return Number(unit.tarif_perhari) * quantity * days
   }, [unit, dateValid, quantity, days])
 
   const bookingUrl = useMemo(() => {
     if (!unit) return '/booking'
     const q = new URLSearchParams({
-      unitId: unit.id,
+      unitId: unit.id_perangkat,
       startDate,
       endDate,
       qty: String(quantity),
@@ -186,7 +187,7 @@ export default function HtDetailClient({ id: unitId }: { id: string }) {
               {loading
                 ? 'Memuat Detail Unit HT...'
                 : unit
-                  ? unit.name
+                  ? unit.model_seri
                   : 'Detail Unit Handy Talky'}
             </h1>
             <p className="mt-2 text-sm sm:text-base text-white/80 max-w-2xl">
@@ -240,24 +241,24 @@ export default function HtDetailClient({ id: unitId }: { id: string }) {
                 <div className="lg:col-span-6 bg-white rounded-2xl border border-gray-200/80 shadow-xs p-6 sm:p-8 space-y-6">
                   <HTVisualPlaceholder
                     variant="hero"
-                    label={`Visual ${unit.name}`}
+                    label={`Visual ${unit.model_seri}`}
                   />
 
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-block text-xs font-semibold px-3 py-1 rounded-full bg-[#173D2D]/10 text-[#173D2D]">
-                      Merek: {unit.brand || 'WLN'}
+                      Frekuensi: {unit.tipe_frekuensi || 'UHF/VHF'}
                     </span>
                     <span className="inline-block text-xs font-semibold px-3 py-1 rounded-full bg-orange-50 text-[#FF791A] border border-orange-200">
-                      Total Armada: {unit.total_stock} Unit
+                      Total Armada: {unit.stok_tersedia} Unit
                     </span>
                   </div>
 
                   <div>
                     <h2 className="text-2xl font-bold text-gray-900">
-                      {unit.name}
+                      {unit.model_seri}
                     </h2>
                     <p className="mt-3 text-sm sm:text-base text-gray-600 leading-relaxed">
-                      {unit.description ||
+                      {unit.deskripsi ||
                         'Unit Handy Talky terawat dan siap digunakan untuk koordinasi Event Organizer, wedding organizer, panitia acara, maupun tim operasional lapangan.'}
                     </p>
                   </div>
@@ -266,7 +267,7 @@ export default function HtDetailClient({ id: unitId }: { id: string }) {
                     <div className="rounded-xl bg-[#F5F6F4] p-4">
                       <p className="text-xs text-gray-500">Tarif Sewa Harian</p>
                       <p className="mt-1 text-xl font-bold text-[#173D2D]">
-                        Rp {Number(unit.daily_rate).toLocaleString('id-ID')}
+                        Rp {Number(unit.tarif_perhari).toLocaleString('id-ID')}
                       </p>
                       <p className="text-[11px] text-gray-500">/ hari per unit</p>
                     </div>
@@ -380,7 +381,7 @@ export default function HtDetailClient({ id: unitId }: { id: string }) {
                     <div className="flex justify-between text-gray-600">
                       <span>Tarif harian</span>
                       <span className="font-semibold text-gray-900">
-                        Rp {Number(unit.daily_rate).toLocaleString('id-ID')}
+                        Rp {Number(unit.tarif_perhari).toLocaleString('id-ID')}
                       </span>
                     </div>
                   </div>

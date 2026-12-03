@@ -8,13 +8,13 @@ import Footer from '@/components/customer/Footer'
 import HTVisualPlaceholder from '@/components/customer/HTVisualPlaceholder'
 import { createClient } from '@/lib/supabase-browser'
 
-interface HtUnitRow {
-  id: string
-  name: string
-  brand: string | null
-  daily_rate: number
-  total_stock: number
-  description: string | null
+interface PerangkatHtRow {
+  id_perangkat: string;
+  model_seri: string;
+  tipe_frekuensi: string | null;
+  tarif_perhari: number;
+  stok_tersedia: number;
+  deskripsi: string | null;
 }
 
 function getTodayDateInput(): string {
@@ -38,57 +38,63 @@ function KatalogContent() {
   const searchParams = useSearchParams()
   const highlightedUnitId = searchParams.get('unitId')
 
-  const [units, setUnits] = useState<HtUnitRow[]>([])
-  const [availabilities, setAvailabilities] = useState<Record<string, number>>({})
-  const [loadingUnits, setLoadingUnits] = useState(true)
-  const [checkingStock, setCheckingStock] = useState(false)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [units, setUnits] = useState<PerangkatHtRow[]>([]);
+  const [availabilities, setAvailabilities] = useState<Record<string, number>>(
+    {},
+  );
+  const [loadingUnits, setLoadingUnits] = useState(true);
+  const [checkingStock, setCheckingStock] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState('')
-  const [selectedBrand, setSelectedBrand] = useState('ALL')
-  const [startDate, setStartDate] = useState(getTodayDateInput)
-  const [endDate, setEndDate] = useState(getDefaultEndDateInput)
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedFrequency, setSelectedFrequency] = useState("ALL");
+  const [startDate, setStartDate] = useState(getTodayDateInput);
+  const [endDate, setEndDate] = useState(getDefaultEndDateInput);
 
-  const supabase = useMemo(() => createClient(), [])
+  const supabase = useMemo(() => createClient(), []);
 
-  // 1. Ambil daftar unit HT dari Supabase
+  // 1. Ambil daftar unit HT dari tabel perangkat_ht
   useEffect(() => {
-    let active = true
+    let active = true;
 
     async function loadUnits() {
-      setLoadingUnits(true)
-      setErrorMsg(null)
+      setLoadingUnits(true);
+      setErrorMsg(null);
 
       const { data, error } = await supabase
-        .from('ht_units')
-        .select('*')
-        .order('daily_rate', { ascending: true })
+        .from("perangkat_ht")
+        .select(
+          "id_perangkat, model_seri, tipe_frekuensi, tarif_perhari, stok_tersedia, deskripsi",
+        )
+        .order("tarif_perhari", { ascending: true });
 
-      if (!active) return
+      if (!active) return;
 
       if (error) {
-        console.error('Detail error Supabase:', error)
-        setErrorMsg(`Gagal memuat katalog: ${error.message} (Code: ${error.code || '-'})`)
-        setUnits([])
+        console.error("Detail error Supabase:", error);
+        setErrorMsg(
+          `Gagal memuat katalog: ${error.message} (Code: ${error.code || "-"})`,
+        );
+        setUnits([]);
       } else {
-        const list = (data as HtUnitRow[] | null) ?? []
-        setUnits(list)
+        const list = (data as PerangkatHtRow[] | null) ?? [];
+        setUnits(list);
 
-        const initialStock: Record<string, number> = {}
+        const initialStock: Record<string, number> = {};
         for (const item of list) {
-          initialStock[item.id] = item.total_stock
+          initialStock[item.id_perangkat] = item.stok_tersedia;
         }
-        setAvailabilities(initialStock)
+        setAvailabilities(initialStock);
       }
 
-      setLoadingUnits(false)
+      setLoadingUnits(false);
     }
 
-    loadUnits()
+    loadUnits();
     return () => {
-      active = false
-    }
-  }, [supabase])
+      active = false;
+    };
+  }, [supabase]);
 
   // 2. Hitung sisa stok berdasarkan rentang tanggal via RPC cek_ketersediaan_ht
   useEffect(() => {
@@ -103,17 +109,17 @@ function KatalogContent() {
 
       await Promise.all(
         units.map(async (unit) => {
-          const { data, error } = await supabase.rpc('cek_ketersediaan_ht', {
-            p_ht_unit_id: unit.id,
+          const { data, error } = await supabase.rpc("cek_ketersediaan_ht", {
+            p_ht_unit_id: unit.id_perangkat,
             p_tanggal_mulai: startDate,
             p_tanggal_selesai: endDate,
             p_booking_id_exclude: null,
-          } as never)
+          } as never);
 
           if (error || typeof data !== 'number') {
-            nextStock[unit.id] = unit.total_stock
+            nextStock[unit.id_perangkat] = unit.stok_tersedia;
           } else {
-            nextStock[unit.id] = Math.max(0, data)
+            nextStock[unit.id_perangkat] = Math.max(0, data);
           }
         })
       )
@@ -130,32 +136,33 @@ function KatalogContent() {
     }
   }, [units, startDate, endDate, supabase])
 
-  const brands = useMemo(() => {
-    const set = new Set<string>()
+  const frequencies = useMemo(() => {
+    const set = new Set<string>();
     for (const u of units) {
-      if (u.brand && u.brand.trim()) {
-        set.add(u.brand.trim())
+      if (u.tipe_frekuensi && u.tipe_frekuensi.trim()) {
+        set.add(u.tipe_frekuensi.trim());
       }
     }
-    return ['ALL', ...Array.from(set)]
-  }, [units])
+    return ["ALL", ...Array.from(set)];
+  }, [units]);
 
   const filteredUnits = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
+    const q = searchQuery.trim().toLowerCase();
     return units.filter((u) => {
-      const matchBrand =
-        selectedBrand === 'ALL' ||
-        (u.brand ?? '').toLowerCase() === selectedBrand.toLowerCase()
+      const matchFrequency =
+        selectedFrequency === "ALL" ||
+        (u.tipe_frekuensi ?? "").toLowerCase() ===
+          selectedFrequency.toLowerCase();
 
       const matchQuery =
         !q ||
-        u.name.toLowerCase().includes(q) ||
-        (u.description ?? '').toLowerCase().includes(q) ||
-        (u.brand ?? '').toLowerCase().includes(q)
+        u.model_seri.toLowerCase().includes(q) ||
+        (u.deskripsi ?? "").toLowerCase().includes(q) ||
+        (u.tipe_frekuensi ?? "").toLowerCase().includes(q);
 
-      return matchBrand && matchQuery
-    })
-  }, [units, searchQuery, selectedBrand])
+      return matchFrequency && matchQuery;
+    });
+  }, [units, searchQuery, selectedFrequency]);
 
   const dateInvalid = Boolean(startDate && endDate && endDate < startDate)
 
@@ -202,7 +209,7 @@ function KatalogContent() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari nama unit, merek, atau kebutuhan acara..."
+                    placeholder="Cari nama unit, frekuensi, atau kebutuhan acara..."
                     className="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-[#173D2D] focus:outline-none focus:ring-2 focus:ring-[#173D2D]/15"
                   />
                 </div>
@@ -243,34 +250,35 @@ function KatalogContent() {
 
               {dateInvalid && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs sm:text-sm text-amber-800">
-                  Tanggal selesai sewa tidak boleh lebih awal dari tanggal mulai sewa.
+                  Tanggal selesai sewa tidak boleh lebih awal dari tanggal mulai
+                  sewa.
                 </div>
               )}
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-100">
                 <div className="flex flex-wrap items-center gap-2">
-                  {brands.map((brand) => {
-                    const active = selectedBrand === brand
+                  {frequencies.map((freq) => {
+                    const active = selectedFrequency === freq;
                     return (
                       <button
-                        key={brand}
+                        key={freq}
                         type="button"
-                        onClick={() => setSelectedBrand(brand)}
+                        onClick={() => setSelectedFrequency(freq)}
                         className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#173D2D] text-white'
-                            : 'bg-[#F5F6F4] text-gray-700 hover:bg-gray-200/70'
+                            ? "bg-[#173D2D] text-white"
+                            : "bg-[#F5F6F4] text-gray-700 hover:bg-gray-200/70"
                         }`}
                       >
-                        {brand === 'ALL' ? 'Semua Merek' : brand}
+                        {freq === "ALL" ? "Semua Frekuensi" : freq}
                       </button>
-                    )
+                    );
                   })}
                 </div>
 
                 <p className="text-xs text-gray-500">
                   {checkingStock
-                    ? 'Memperbarui sisa stok sesuai tanggal...'
+                    ? "Memperbarui sisa stok sesuai tanggal..."
                     : `Menampilkan ${filteredUnits.length} dari ${units.length} tipe/paket`}
                 </p>
               </div>
@@ -302,13 +310,14 @@ function KatalogContent() {
                   Unit HT tidak ditemukan
                 </p>
                 <p className="text-sm text-gray-600">
-                  Coba ubah kata kunci pencarian atau pilih filter merek lain.
+                  Coba ubah kata kunci pencarian atau pilih filter frekuensi
+                  lain.
                 </p>
                 <button
                   type="button"
                   onClick={() => {
-                    setSearchQuery('')
-                    setSelectedBrand('ALL')
+                    setSearchQuery("");
+                    setSelectedFrequency("ALL");
                   }}
                   className="inline-flex items-center justify-center rounded-lg bg-[#173D2D] text-white text-sm font-semibold px-4 py-2 cursor-pointer"
                 >
@@ -318,63 +327,67 @@ function KatalogContent() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                 {filteredUnits.map((unit, idx) => {
-                  const availableStock = availabilities[unit.id] ?? unit.total_stock
-                  const isAvailable = !dateInvalid && availableStock > 0
-                  const isHighlighted = highlightedUnitId === unit.id
+                  const availableStock =
+                    availabilities[unit.id_perangkat] ?? unit.stok_tersedia;
+                  const isAvailable = !dateInvalid && availableStock > 0;
+                  const isHighlighted = highlightedUnitId === unit.id_perangkat;
 
                   const bookingHref = `/booking?unitId=${encodeURIComponent(
-                    unit.id
-                  )}&startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(
-                    endDate
-                  )}`
+                    unit.id_perangkat,
+                  )}&startDate=${encodeURIComponent(
+                    startDate,
+                  )}&endDate=${encodeURIComponent(endDate)}`;
 
                   return (
                     <article
-                      key={unit.id}
+                      key={unit.id_perangkat}
                       className={`rounded-2xl bg-white p-6 flex flex-col justify-between transition-shadow border ${
                         isHighlighted
-                          ? 'border-[#FF791A] ring-2 ring-[#FF791A]/20 shadow-md'
-                          : 'border-gray-200/80 shadow-xs hover:shadow-lg'
+                          ? "border-[#FF791A] ring-2 ring-[#FF791A]/20 shadow-md"
+                          : "border-gray-200/80 shadow-xs hover:shadow-lg"
                       }`}
                     >
                       <div>
                         <HTVisualPlaceholder
-                          variant={idx % 2 === 0 ? 'card-1' : 'card-2'}
-                          label={`Visual ${unit.name}`}
+                          variant={idx % 2 === 0 ? "card-1" : "card-2"}
+                          label={`Visual ${unit.model_seri}`}
                         />
 
                         <div className="mt-6 flex flex-wrap items-center gap-2">
                           <span className="inline-block text-xs font-semibold px-3 py-1 rounded-full bg-[#173D2D]/10 text-[#173D2D]">
-                            {unit.brand || 'WLN'}
+                            {unit.tipe_frekuensi || "UHF/VHF"}
                           </span>
                           <span
                             className={`inline-block text-xs font-semibold px-3 py-1 rounded-full ${
                               isAvailable
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-red-50 text-red-700 border border-red-200'
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : "bg-red-50 text-red-700 border border-red-200"
                             }`}
                           >
                             {dateInvalid
-                              ? `Stok: ${unit.total_stock} Unit`
-                              : `Tersedia: ${availableStock} / ${unit.total_stock} Unit`}
+                              ? `Stok: ${unit.stok_tersedia} Unit`
+                              : `Tersedia: ${availableStock} / ${unit.stok_tersedia} Unit`}
                           </span>
                         </div>
 
                         <h2 className="mt-3 text-xl font-bold text-gray-900">
-                          {unit.name}
+                          {unit.model_seri}
                         </h2>
                         <p className="mt-2 text-sm text-gray-600 leading-relaxed">
-                          {unit.description ||
-                            'Unit Handy Talky terawat untuk kebutuhan koordinasi acara dan tim lapangan.'}
+                          {unit.deskripsi ||
+                            "Unit Handy Talky terawat untuk kebutuhan koordinasi acara dan tim lapangan."}
                         </p>
                       </div>
 
                       <div className="mt-6 pt-5 border-t border-gray-100 flex items-center justify-between gap-4">
                         <div>
                           <p className="text-lg font-bold text-[#173D2D]">
-                            Rp {Number(unit.daily_rate).toLocaleString('id-ID')}
+                            Rp{" "}
+                            {Number(unit.tarif_perhari).toLocaleString("id-ID")}
                           </p>
-                          <p className="text-xs text-gray-500">/ hari per unit</p>
+                          <p className="text-xs text-gray-500">
+                            / hari per unit
+                          </p>
                         </div>
 
                         {isAvailable ? (
@@ -395,7 +408,7 @@ function KatalogContent() {
                         )}
                       </div>
                     </article>
-                  )
+                  );
                 })}
               </div>
             )}
@@ -405,7 +418,7 @@ function KatalogContent() {
 
       <Footer />
     </div>
-  )
+  );
 }
 
 export default function KatalogPage() {

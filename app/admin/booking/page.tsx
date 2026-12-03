@@ -7,23 +7,29 @@ import Navbar from '@/components/customer/Navbar'
 import Footer from '@/components/customer/Footer'
 import { createClient } from '@/lib/supabase-browser'
 
-interface AdminBookingItem {
-  id: string
-  booking_code: string | null
-  ht_unit_id: string
-  customer_name: string | null
-  whatsapp_number: string | null
-  event_location: string | null
-  notes: string | null
-  start_date: string
-  end_date: string
-  quantity: number
-  total_price: number
-  status: string | null
-  ht_units?: {
-    name?: string | null
-    brand?: string | null
+interface DetailPenyewaanRow {
+  jumlah_unit: number
+  subtotal: number
+  perangkat_ht?: {
+    model_seri?: string | null
+    tipe_frekuensi?: string | null
   } | null
+}
+
+interface AdminPenyewaanItem {
+  id_penyewaan: string
+  kode_penyewaan: string | null
+  tanggal_sewa: string
+  tanggal_kembali: string
+  total_biaya: number
+  status_transaksi: string | null
+  lokasi_event: string | null
+  catatan: string | null
+  pelanggan?: {
+    nama_pelanggan?: string | null
+    nomor_kontak?: string | null
+  } | null
+  detail_penyewaan?: DetailPenyewaanRow[] | null
 }
 
 function formatTanggalIndo(dateStr: string): string {
@@ -39,19 +45,25 @@ function formatTanggalIndo(dateStr: string): string {
 
 function getStatusBadge(status: string | null) {
   const s = (status || 'pending').toLowerCase()
-  if (s === 'confirmed' || s === 'approved' || s === 'paid') {
+  if (s === 'confirmed') {
     return {
       label: 'Dikonfirmasi',
       className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     }
   }
-  if (s === 'completed' || s === 'returned') {
+  if (s === 'ongoing') {
+    return {
+      label: 'Sedang Disewa',
+      className: 'bg-blue-50 text-blue-700 border-blue-200',
+    }
+  }
+  if (s === 'completed') {
     return {
       label: 'Selesai',
       className: 'bg-[#173D2D]/10 text-[#173D2D] border-[#173D2D]/20',
     }
   }
-  if (s === 'cancelled' || s === 'rejected') {
+  if (s === 'cancelled') {
     return {
       label: 'Dibatalkan',
       className: 'bg-red-50 text-red-700 border-red-200',
@@ -69,7 +81,7 @@ export default function AdminBookingPage() {
 
   const [checkingAuth, setCheckingAuth] = useState(true)
   const [authorized, setAuthorized] = useState(false)
-  const [bookings, setBookings] = useState<AdminBookingItem[]>([])
+  const [bookings, setBookings] = useState<AdminPenyewaanItem[]>([])
   const [filterStatus, setFilterStatus] = useState('ALL')
   const [searchTerm, setSearchTerm] = useState('')
   const [loading, setLoading] = useState(false)
@@ -82,15 +94,38 @@ export default function AdminBookingPage() {
     setErrorMsg(null)
 
     const { data, error } = await supabase
-      .from('bookings')
-      .select('*, ht_units(name, brand)')
-      .order('start_date', { ascending: false })
+      .from('penyewaan')
+      .select(
+        `
+        id_penyewaan,
+        kode_penyewaan,
+        tanggal_sewa,
+        tanggal_kembali,
+        total_biaya,
+        status_transaksi,
+        lokasi_event,
+        catatan,
+        pelanggan (
+          nama_pelanggan,
+          nomor_kontak
+        ),
+        detail_penyewaan (
+          jumlah_unit,
+          subtotal,
+          perangkat_ht (
+            model_seri,
+            tipe_frekuensi
+          )
+        )
+      `
+      )
+      .order('tanggal_sewa', { ascending: false })
 
     if (error) {
-      setErrorMsg(error.message || 'Gagal memuat daftar booking.')
+      setErrorMsg(error.message || 'Gagal memuat daftar penyewaan.')
       setBookings([])
     } else {
-      setBookings((data as AdminBookingItem[] | null) ?? [])
+      setBookings((data as unknown as AdminPenyewaanItem[] | null) ?? [])
     }
 
     setLoading(false)
@@ -135,23 +170,25 @@ export default function AdminBookingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, router])
 
-  async function handleStatusChange(bookingId: string, nextStatus: string) {
-    setUpdatingId(bookingId)
+  async function handleStatusChange(penyewaanId: string, nextStatus: string) {
+    setUpdatingId(penyewaanId)
     setErrorMsg(null)
     setInfoMsg(null)
 
     const { error } = await supabase
-      .from('bookings')
-      .update({ status: nextStatus } as never)
-      .eq('id', bookingId)
+      .from('penyewaan')
+      .update({ status_transaksi: nextStatus } as never)
+      .eq('id_penyewaan', penyewaanId)
 
     if (error) {
-      setErrorMsg(error.message || 'Gagal mengubah status booking.')
+      setErrorMsg(error.message || 'Gagal mengubah status penyewaan.')
     } else {
-      setInfoMsg(`Booking diperbarui menjadi status "${nextStatus}".`)
+      setInfoMsg(`Penyewaan diperbarui menjadi status "${nextStatus}".`)
       setBookings((prev) =>
         prev.map((item) =>
-          item.id === bookingId ? { ...item, status: nextStatus } : item
+          item.id_penyewaan === penyewaanId
+            ? { ...item, status_transaksi: nextStatus }
+            : item
         )
       )
     }
@@ -162,14 +199,20 @@ export default function AdminBookingPage() {
   const filteredBookings = useMemo(() => {
     const q = searchTerm.trim().toLowerCase()
     return bookings.filter((b) => {
-      const st = (b.status || 'pending').toLowerCase()
+      const st = (b.status_transaksi || 'pending').toLowerCase()
       const matchStatus = filterStatus === 'ALL' || st === filterStatus
+
+      const unitNames = (b.detail_penyewaan ?? [])
+        .map((d) => d.perangkat_ht?.model_seri ?? '')
+        .join(' ')
+        .toLowerCase()
+
       const matchQuery =
         !q ||
-        (b.booking_code ?? '').toLowerCase().includes(q) ||
-        (b.customer_name ?? '').toLowerCase().includes(q) ||
-        (b.event_location ?? '').toLowerCase().includes(q) ||
-        (b.ht_units?.name ?? '').toLowerCase().includes(q)
+        (b.kode_penyewaan ?? '').toLowerCase().includes(q) ||
+        (b.pelanggan?.nama_pelanggan ?? '').toLowerCase().includes(q) ||
+        (b.lokasi_event ?? '').toLowerCase().includes(q) ||
+        unitNames.includes(q)
 
       return matchStatus && matchQuery
     })
@@ -263,6 +306,7 @@ export default function AdminBookingPage() {
                   { key: 'ALL', label: 'Semua' },
                   { key: 'pending', label: 'Pending' },
                   { key: 'confirmed', label: 'Confirmed' },
+                  { key: 'ongoing', label: 'Ongoing' },
                   { key: 'completed', label: 'Completed' },
                   { key: 'cancelled', label: 'Cancelled' },
                 ].map((f) => (
@@ -297,19 +341,31 @@ export default function AdminBookingPage() {
             ) : (
               <div className="space-y-4">
                 {filteredBookings.map((b) => {
-                  const badge = getStatusBadge(b.status)
-                  const busy = updatingId === b.id
+                  const badge = getStatusBadge(b.status_transaksi)
+                  const busy = updatingId === b.id_penyewaan
+                  const details = b.detail_penyewaan ?? []
+
+                  const ringkasanUnit =
+                    details.length > 0
+                      ? details
+                          .map(
+                            (d) =>
+                              `${d.perangkat_ht?.model_seri || 'Unit HT'} (${d.jumlah_unit} Unit)`
+                          )
+                          .join(', ')
+                      : 'Unit HT'
 
                   return (
                     <article
-                      key={b.id}
+                      key={b.id_penyewaan}
                       className="bg-white rounded-2xl border border-gray-200/80 p-6 shadow-xs space-y-4"
                     >
                       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-gray-100">
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-xs font-bold uppercase tracking-wider text-[#173D2D] bg-[#173D2D]/10 px-3 py-1 rounded-full">
-                              {b.booking_code || b.id.slice(0, 8).toUpperCase()}
+                              {b.kode_penyewaan ||
+                                b.id_penyewaan.slice(0, 8).toUpperCase()}
                             </span>
                             <span
                               className={`text-xs font-semibold px-3 py-1 rounded-full border ${badge.className}`}
@@ -318,14 +374,14 @@ export default function AdminBookingPage() {
                             </span>
                           </div>
                           <h2 className="text-lg font-bold text-gray-900 pt-1">
-                            {b.ht_units?.name || 'Unit HT'} • {b.quantity} Unit
+                            {ringkasanUnit}
                           </h2>
                         </div>
 
                         <div className="lg:text-right">
                           <p className="text-xs text-gray-500">Total Sewa</p>
                           <p className="text-xl font-bold text-[#173D2D]">
-                            Rp {Number(b.total_price).toLocaleString('id-ID')}
+                            Rp {Number(b.total_biaya).toLocaleString('id-ID')}
                           </p>
                         </div>
                       </div>
@@ -334,30 +390,30 @@ export default function AdminBookingPage() {
                         <div>
                           <p className="text-xs text-gray-500">Pemesan &amp; WhatsApp</p>
                           <p className="font-semibold text-gray-900">
-                            {b.customer_name || '-'}
+                            {b.pelanggan?.nama_pelanggan || '-'}
                           </p>
                           <p className="text-xs text-gray-600">
-                            {b.whatsapp_number || '-'}
+                            {b.pelanggan?.nomor_kontak || '-'}
                           </p>
                         </div>
                         <div>
                           <p className="text-xs text-gray-500">Jadwal Sewa</p>
                           <p className="font-semibold text-gray-900">
-                            {formatTanggalIndo(b.start_date)} –{' '}
-                            {formatTanggalIndo(b.end_date)}
+                            {formatTanggalIndo(b.tanggal_sewa)} –{' '}
+                            {formatTanggalIndo(b.tanggal_kembali)}
                           </p>
                         </div>
                         <div>
                           <p className="text-xs text-gray-500">Lokasi Event</p>
                           <p className="font-semibold text-gray-900">
-                            {b.event_location || '-'}
+                            {b.lokasi_event || '-'}
                           </p>
                         </div>
                       </div>
 
-                      {b.notes && (
+                      {b.catatan && (
                         <div className="rounded-xl bg-[#F5F6F4] px-4 py-2.5 text-xs text-gray-700">
-                          <span className="font-semibold">Catatan:</span> {b.notes}
+                          <span className="font-semibold">Catatan:</span> {b.catatan}
                         </div>
                       )}
 
@@ -365,7 +421,9 @@ export default function AdminBookingPage() {
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => handleStatusChange(b.id, 'confirmed')}
+                          onClick={() =>
+                            handleStatusChange(b.id_penyewaan, 'confirmed')
+                          }
                           className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
                         >
                           Konfirmasi
@@ -373,7 +431,19 @@ export default function AdminBookingPage() {
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => handleStatusChange(b.id, 'completed')}
+                          onClick={() =>
+                            handleStatusChange(b.id_penyewaan, 'ongoing')
+                          }
+                          className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          Sedang Disewa
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            handleStatusChange(b.id_penyewaan, 'completed')
+                          }
                           className="px-3.5 py-2 rounded-lg bg-[#173D2D] hover:bg-[#22543F] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
                         >
                           Selesai Dikembalikan
@@ -381,7 +451,9 @@ export default function AdminBookingPage() {
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => handleStatusChange(b.id, 'cancelled')}
+                          onClick={() =>
+                            handleStatusChange(b.id_penyewaan, 'cancelled')
+                          }
                           className="px-3.5 py-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 disabled:opacity-50 text-red-700 text-xs font-semibold cursor-pointer"
                         >
                           Batalkan

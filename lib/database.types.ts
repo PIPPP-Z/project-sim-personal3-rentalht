@@ -1,11 +1,5 @@
 // ============================================================
-// lib/database.types.ts — Tipe otomatis dari struktur database Supabase
-// ============================================================
-// Penjelasan untuk pemula:
-// File ini memberi tahu TypeScript tentang bentuk tabel di Supabase.
-// Idealnya di-generate otomatis dengan perintah:
-//   npx supabase gen types typescript --project-id <id_project_mu>
-// Tapi untuk awal, kita buat manual dulu sesuai schema.sql kita.
+// lib/database.types.ts — Tipe struktur database Supabase (ERD Baru)
 // ============================================================
 
 export type Json =
@@ -19,257 +13,201 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      users: {
+      profiles: {
         Row: {
           id: string
-          email: string
-          nama_lengkap: string
-          no_whatsapp: string | null
-          role: string
-          created_at: string
+          full_name: string | null
+          phone_number: string | null
+          role: 'customer' | 'admin' | null
+          created_at: string | null
         }
         Insert: {
           id: string
-          email: string
-          nama_lengkap: string
-          no_whatsapp?: string | null
-          role?: string
-          created_at?: string
+          full_name?: string | null
+          phone_number?: string | null
+          role?: 'customer' | 'admin' | null
+          created_at?: string | null
         }
         Update: {
           id?: string
-          email?: string
-          nama_lengkap?: string
-          no_whatsapp?: string | null
-          role?: string
-          created_at?: string
+          full_name?: string | null
+          phone_number?: string | null
+          role?: 'customer' | 'admin' | null
+          created_at?: string | null
         }
+        Relationships: []
       }
-      ht_unit: {
+      pelanggan: {
         Row: {
-          id: string
-          nama_model: string
-          merk: string
-          kategori: string
-          deskripsi: string | null
-          spesifikasi: Json
-          foto_url: string[]
-          harga_per_hari: number
-          stok_total: number
-          kondisi: string
-          is_aktif: boolean
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id?: string
-          nama_model: string
-          merk: string
-          kategori?: string
-          deskripsi?: string | null
-          spesifikasi?: Json
-          foto_url?: string[]
-          harga_per_hari: number
-          stok_total: number
-          kondisi?: string
-          is_aktif?: boolean
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          id?: string
-          nama_model?: string
-          merk?: string
-          kategori?: string
-          deskripsi?: string | null
-          spesifikasi?: Json
-          foto_url?: string[]
-          harga_per_hari?: number
-          stok_total?: number
-          kondisi?: string
-          is_aktif?: boolean
-          created_at?: string
-          updated_at?: string
-        }
-      }
-      aksesoris: {
-        Row: {
-          id: string
-          nama: string
-          deskripsi: string | null
-          foto_url: string | null
-          harga_per_hari: number
-          stok_total: number
-          is_aktif: boolean
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          nama: string
-          deskripsi?: string | null
-          foto_url?: string | null
-          harga_per_hari?: number
-          stok_total?: number
-          is_aktif?: boolean
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          nama?: string
-          deskripsi?: string | null
-          foto_url?: string | null
-          harga_per_hari?: number
-          stok_total?: number
-          is_aktif?: boolean
-          created_at?: string
-        }
-      }
-      paket: {
-        Row: {
-          id: string
-          nama_paket: string
-          deskripsi: string | null
-          foto_url: string | null
-          harga_per_hari: number
-          is_aktif: boolean
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          nama_paket: string
-          deskripsi?: string | null
-          foto_url?: string | null
-          harga_per_hari: number
-          is_aktif?: boolean
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          nama_paket?: string
-          deskripsi?: string | null
-          foto_url?: string | null
-          harga_per_hari?: number
-          is_aktif?: boolean
-          created_at?: string
-        }
-      }
-      paket_item: {
-        Row: {
-          id: string
-          paket_id: string
-          ht_unit_id: string | null
-          aksesoris_id: string | null
-          kuantitas: number
-        }
-        Insert: {
-          id?: string
-          paket_id: string
-          ht_unit_id?: string | null
-          aksesoris_id?: string | null
-          kuantitas?: number
-        }
-        Update: {
-          id?: string
-          paket_id?: string
-          ht_unit_id?: string | null
-          aksesoris_id?: string | null
-          kuantitas?: number
-        }
-      }
-      booking: {
-        Row: {
-          id: string
+          id_pelanggan: string
           user_id: string | null
-          kode_booking: string
-          nama_pemesan: string
-          no_whatsapp: string
-          lokasi_event: string
-          catatan: string
-          tanggal_mulai: string
-          tanggal_selesai: string
-          total_hari: number
-          status: string
-          total_harga: number
-          payment_status: string
-          payment_method: string | null
-          payment_id: string | null
-          payment_url: string | null
-          paid_at: string | null
-          created_at: string
-          updated_at: string
+          nama_pelanggan: string
+          kartu_identitas: string | null
+          nomor_kontak: string
+          created_at: string | null
         }
         Insert: {
-          id?: string
+          id_pelanggan?: string
           user_id?: string | null
-          kode_booking: string
-          nama_pemesan: string
-          no_whatsapp: string
-          lokasi_event: string
-          catatan?: string
-          tanggal_mulai: string
-          tanggal_selesai: string
-          total_hari: number
-          status?: string
-          total_harga: number
-          payment_status?: string
-          payment_method?: string | null
-          payment_id?: string | null
-          payment_url?: string | null
-          paid_at?: string | null
-          created_at?: string
-          updated_at?: string
+          nama_pelanggan: string
+          kartu_identitas?: string | null
+          nomor_kontak: string
+          created_at?: string | null
         }
         Update: {
-          id?: string
+          id_pelanggan?: string
           user_id?: string | null
-          kode_booking?: string
-          nama_pemesan?: string
-          no_whatsapp?: string
-          lokasi_event?: string
-          catatan?: string
-          tanggal_mulai?: string
-          tanggal_selesai?: string
-          total_hari?: number
-          status?: string
-          total_harga?: number
-          payment_status?: string
-          payment_method?: string | null
-          payment_id?: string | null
-          payment_url?: string | null
-          paid_at?: string | null
-          created_at?: string
-          updated_at?: string
+          nama_pelanggan?: string
+          kartu_identitas?: string | null
+          nomor_kontak?: string
+          created_at?: string | null
         }
+        Relationships: []
       }
-      booking_item: {
+      marketing: {
         Row: {
-          id: string
-          booking_id: string
-          ht_unit_id: string | null
-          paket_id: string | null
-          kuantitas: number
-          harga_saat_booking: number
-          subtotal: number
+          id_kampanye: string
+          nama_kampanye: string
+          platform_promosi: string | null
+          jenis_kampanye: string | null
+          biaya_anggaran: number
+          tanggal_mulai: string | null
+          tanggal_selesai: string | null
+          created_at: string | null
         }
         Insert: {
-          id?: string
-          booking_id: string
-          ht_unit_id?: string | null
-          paket_id?: string | null
-          kuantitas: number
-          harga_saat_booking: number
-          subtotal: number
+          id_kampanye?: string
+          nama_kampanye: string
+          platform_promosi?: string | null
+          jenis_kampanye?: string | null
+          biaya_anggaran?: number
+          tanggal_mulai?: string | null
+          tanggal_selesai?: string | null
+          created_at?: string | null
         }
         Update: {
-          id?: string
-          booking_id?: string
-          ht_unit_id?: string | null
-          paket_id?: string | null
-          kuantitas?: number
-          harga_saat_booking?: number
-          subtotal?: number
+          id_kampanye?: string
+          nama_kampanye?: string
+          platform_promosi?: string | null
+          jenis_kampanye?: string | null
+          biaya_anggaran?: number
+          tanggal_mulai?: string | null
+          tanggal_selesai?: string | null
+          created_at?: string | null
         }
+        Relationships: []
       }
+      perangkat_ht: {
+        Row: {
+          id_perangkat: string
+          model_seri: string
+          tipe_frekuensi: string | null
+          tarif_perhari: number
+          tahun_unit: number | null
+          stok_tersedia: number
+          deskripsi: string | null
+          image_url: string | null
+          created_at: string | null
+        }
+        Insert: {
+          id_perangkat?: string
+          model_seri: string
+          tipe_frekuensi?: string | null
+          tarif_perhari: number
+          tahun_unit?: number | null
+          stok_tersedia?: number
+          deskripsi?: string | null
+          image_url?: string | null
+          created_at?: string | null
+        }
+        Update: {
+          id_perangkat?: string
+          model_seri?: string
+          tipe_frekuensi?: string | null
+          tarif_perhari?: number
+          tahun_unit?: number | null
+          stok_tersedia?: number
+          deskripsi?: string | null
+          image_url?: string | null
+          created_at?: string | null
+        }
+        Relationships: []
+      }
+      penyewaan: {
+        Row: {
+          id_penyewaan: string
+          kode_penyewaan: string | null
+          tanggal_sewa: string
+          tanggal_kembali: string
+          total_biaya: number
+          mode_transaksi: string
+          status_transaksi: 'pending' | 'confirmed' | 'ongoing' | 'completed' | 'cancelled'
+          id_pelanggan: string
+          id_kampanye: string | null
+          lokasi_event: string | null
+          catatan: string | null
+          created_at: string | null
+        }
+        Insert: {
+          id_penyewaan?: string
+          kode_penyewaan?: string | null
+          tanggal_sewa: string
+          tanggal_kembali: string
+          total_biaya?: number
+          mode_transaksi?: string
+          status_transaksi?: 'pending' | 'confirmed' | 'ongoing' | 'completed' | 'cancelled'
+          id_pelanggan: string
+          id_kampanye?: string | null
+          lokasi_event?: string | null
+          catatan?: string | null
+          created_at?: string | null
+        }
+        Update: {
+          id_penyewaan?: string
+          kode_penyewaan?: string | null
+          tanggal_sewa?: string
+          tanggal_kembali?: string
+          total_biaya?: number
+          mode_transaksi?: string
+          status_transaksi?: 'pending' | 'confirmed' | 'ongoing' | 'completed' | 'cancelled'
+          id_pelanggan?: string
+          id_kampanye?: string | null
+          lokasi_event?: string | null
+          catatan?: string | null
+          created_at?: string | null
+        }
+        Relationships: []
+      }
+      detail_penyewaan: {
+        Row: {
+          id_detail: string
+          jumlah_unit: number
+          subtotal: number
+          id_penyewaan: string
+          id_perangkat: string
+          created_at: string | null
+        }
+        Insert: {
+          id_detail?: string
+          jumlah_unit: number
+          subtotal: number
+          id_penyewaan: string
+          id_perangkat: string
+          created_at?: string | null
+        }
+        Update: {
+          id_detail?: string
+          jumlah_unit?: number
+          subtotal?: number
+          id_penyewaan?: string
+          id_perangkat?: string
+          created_at?: string | null
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
     }
     Functions: {
       cek_ketersediaan_ht: {
@@ -277,7 +215,7 @@ export type Database = {
           p_ht_unit_id: string
           p_tanggal_mulai: string
           p_tanggal_selesai: string
-          p_booking_id_exclude?: string
+          p_booking_id_exclude?: string | null
         }
         Returns: number
       }
@@ -285,6 +223,12 @@ export type Database = {
         Args: Record<string, never>
         Returns: string
       }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
     }
   }
 }
