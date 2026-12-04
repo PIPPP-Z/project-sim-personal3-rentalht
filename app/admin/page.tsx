@@ -81,15 +81,26 @@ export default function AdminDashboardPage() {
   const [totalPendapatan, setTotalPendapatan] = useState(0)
   const [recentBookings, setRecentBookings] = useState<RecentPenyewaan[]>([])
 
+  async function handleLogoutAdmin() {
+    if (typeof window !== "undefined") {
+      document.cookie = "demo_role=; path=/; max-age=0";
+      localStorage.removeItem("demo_role");
+    }
+    await supabase.auth.signOut();
+    window.location.href = "/login";
+  }
+
   async function loadDashboardData() {
-    setLoadingStats(true)
-    setErrorMsg(null)
+    setLoadingStats(true);
+    setErrorMsg(null);
 
     const [htRes, sewaRes, recentRes] = await Promise.all([
-      supabase.from('perangkat_ht').select('id_perangkat, stok_tersedia'),
-      supabase.from('penyewaan').select('id_penyewaan, status_transaksi, total_biaya'),
+      supabase.from("perangkat_ht").select("id_perangkat, stok_tersedia"),
       supabase
-        .from('penyewaan')
+        .from("penyewaan")
+        .select("id_penyewaan, status_transaksi, total_biaya"),
+      supabase
+        .from("penyewaan")
         .select(
           `
           id_penyewaan,
@@ -103,105 +114,123 @@ export default function AdminDashboardPage() {
             nama_pelanggan,
             nomor_kontak
           )
-        `
+        `,
         )
-        .order('created_at', { ascending: false })
+        .order("created_at", { ascending: false })
         .limit(5),
-    ])
+    ]);
 
     if (htRes.error || sewaRes.error || recentRes.error) {
       setErrorMsg(
         htRes.error?.message ||
           sewaRes.error?.message ||
           recentRes.error?.message ||
-          'Gagal memuat ringkasan data dashboard.'
-      )
+          "Gagal memuat ringkasan data dashboard.",
+      );
     }
 
     const htList =
-      (htRes.data as Array<{ id_perangkat: string; stok_tersedia: number }> | null) ?? []
-    setTotalJenisHt(htList.length)
+      (htRes.data as Array<{
+        id_perangkat: string;
+        stok_tersedia: number;
+      }> | null) ?? [];
+    setTotalJenisHt(htList.length);
     setTotalStokArmada(
-      htList.reduce((acc, item) => acc + (Number(item.stok_tersedia) || 0), 0)
-    )
+      htList.reduce((acc, item) => acc + (Number(item.stok_tersedia) || 0), 0),
+    );
 
     const sewaList =
       (sewaRes.data as Array<{
-        id_penyewaan: string
-        status_transaksi: string | null
-        total_biaya: number
-      }> | null) ?? []
+        id_penyewaan: string;
+        status_transaksi: string | null;
+        total_biaya: number;
+      }> | null) ?? [];
 
-    setTotalBooking(sewaList.length)
+    setTotalBooking(sewaList.length);
     setPendingBooking(
       sewaList.filter(
-        (s) => (s.status_transaksi || 'pending').toLowerCase() === 'pending'
-      ).length
-    )
+        (s) => (s.status_transaksi || "pending").toLowerCase() === "pending",
+      ).length,
+    );
     setTotalPendapatan(
       sewaList
         .filter((s) =>
-          ['confirmed', 'ongoing', 'completed'].includes(
-            (s.status_transaksi || '').toLowerCase()
-          )
+          ["confirmed", "ongoing", "completed"].includes(
+            (s.status_transaksi || "").toLowerCase(),
+          ),
         )
-        .reduce((acc, s) => acc + (Number(s.total_biaya) || 0), 0)
-    )
+        .reduce((acc, s) => acc + (Number(s.total_biaya) || 0), 0),
+    );
 
-    setRecentBookings((recentRes.data as unknown as RecentPenyewaan[] | null) ?? [])
-    setLoadingStats(false)
+    setRecentBookings(
+      (recentRes.data as unknown as RecentPenyewaan[] | null) ?? [],
+    );
+    setLoadingStats(false);
   }
 
   useEffect(() => {
-    let active = true
+    let active = true;
 
     async function initAdminDashboard() {
-      setCheckingAuth(true)
-      const { data: authData } = await supabase.auth.getUser()
-      const user = authData.user
+      setCheckingAuth(true);
+
+      // Izinkan akses langsung jika masuk lewat tombol Demo Admin
+      if (
+        typeof window !== "undefined" &&
+        localStorage.getItem("demo_role") === "admin"
+      ) {
+        setAdminName("Admin Demo");
+        setAuthorized(true);
+        setCheckingAuth(false);
+        await loadDashboardData();
+        return;
+      }
+
+      const { data: authData } = await supabase.auth.getUser();
+      const user = authData.user;
 
       if (!user) {
-        router.push('/login?next=%2Fadmin')
-        return
+        router.push("/login?next=%2Fadmin");
+        return;
       }
 
       const { data: profileData } = await supabase
-        .from('profiles')
-        .select('full_name, role')
-        .eq('id', user.id)
-        .single()
+        .from("profiles")
+        .select("full_name, role")
+        .eq("id", user.id)
+        .single();
 
-      if (!active) return
+      if (!active) return;
 
       const profile = profileData as {
-        full_name?: string | null
-        role?: string | null
-      } | null
+        full_name?: string | null;
+        role?: string | null;
+      } | null;
 
-      if (profile?.role === 'admin') {
-        setAdminName(profile.full_name || user.email?.split('@')[0] || 'Admin')
-        setAuthorized(true)
-        setCheckingAuth(false)
-        await loadDashboardData()
+      if (profile?.role === "admin") {
+        setAdminName(profile.full_name || user.email?.split("@")[0] || "Admin");
+        setAuthorized(true);
+        setCheckingAuth(false);
+        await loadDashboardData();
       } else {
-        setAuthorized(false)
-        setCheckingAuth(false)
+        setAuthorized(false);
+        setCheckingAuth(false);
       }
     }
 
-    initAdminDashboard()
+    initAdminDashboard();
     return () => {
-      active = false
-    }
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supabase, router])
+  }, [supabase, router]);
 
   if (checkingAuth) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F5F6F4] text-sm text-gray-600">
         Memverifikasi akses admin...
       </div>
-    )
+    );
   }
 
   if (!authorized) {
@@ -210,9 +239,12 @@ export default function AdminDashboardPage() {
         <Navbar />
         <main className="flex-1 flex items-center justify-center px-4 py-16">
           <div className="max-w-md w-full bg-white rounded-2xl border border-gray-200/80 p-8 text-center space-y-4 shadow-xs">
-            <h1 className="text-xl font-bold text-[#173D2D]">Akses Khusus Admin</h1>
+            <h1 className="text-xl font-bold text-[#173D2D]">
+              Akses Khusus Admin
+            </h1>
             <p className="text-sm text-gray-600">
-              Halaman Dashboard Admin ini hanya dapat diakses oleh akun dengan peran admin.
+              Halaman Dashboard Admin ini hanya dapat diakses oleh akun dengan
+              peran admin.
             </p>
             <Link
               href="/katalog"
@@ -224,7 +256,7 @@ export default function AdminDashboardPage() {
         </main>
         <Footer />
       </div>
-    )
+    );
   }
 
   return (
@@ -248,19 +280,30 @@ export default function AdminDashboardPage() {
                 Dashboard Admin
               </h1>
               <p className="mt-2 text-sm sm:text-base text-white/80">
-                Selamat datang, <span className="font-semibold text-white">{adminName}</span>.
-                Pantau stok perangkat HT dan kelola seluruh transaksi penyewaan di satu tempat.
+                Selamat datang,{" "}
+                <span className="font-semibold text-white">{adminName}</span>.
+                Pantau stok perangkat HT dan kelola seluruh transaksi penyewaan
+                di satu tempat.
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={loadDashboardData}
-              disabled={loadingStats}
-              className="inline-flex items-center justify-center rounded-lg bg-[#FF791A] hover:bg-[#E5650B] disabled:opacity-60 text-white font-semibold px-5 py-3 text-sm transition-colors shrink-0 cursor-pointer"
-            >
-              {loadingStats ? 'Memperbarui...' : 'Refresh Data'}
-            </button>
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={loadDashboardData}
+                disabled={loadingStats}
+                className="inline-flex items-center justify-center rounded-lg bg-[#FF791A] hover:bg-[#E5650B] disabled:opacity-60 text-white font-semibold px-5 py-3 text-sm transition-colors cursor-pointer"
+              >
+                {loadingStats ? "Memperbarui..." : "Refresh Data"}
+              </button>
+              <button
+                type="button"
+                onClick={handleLogoutAdmin}
+                className="inline-flex items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold px-4 py-3 text-sm transition-colors cursor-pointer"
+              >
+                Keluar
+              </button>
+            </div>
           </div>
         </section>
 
@@ -280,7 +323,10 @@ export default function AdminDashboardPage() {
                   Total Armada HT
                 </p>
                 <p className="mt-2 text-3xl font-bold text-[#173D2D]">
-                  {totalStokArmada} <span className="text-sm font-medium text-gray-500">Unit</span>
+                  {totalStokArmada}{" "}
+                  <span className="text-sm font-medium text-gray-500">
+                    Unit
+                  </span>
                 </p>
                 <p className="mt-1 text-xs text-gray-600">
                   Tersebar dalam {totalJenisHt} tipe/paket perangkat
@@ -292,7 +338,10 @@ export default function AdminDashboardPage() {
                   Menunggu Konfirmasi
                 </p>
                 <p className="mt-2 text-3xl font-bold text-[#FF791A]">
-                  {pendingBooking} <span className="text-sm font-medium text-gray-500">Pesanan</span>
+                  {pendingBooking}{" "}
+                  <span className="text-sm font-medium text-gray-500">
+                    Pesanan
+                  </span>
                 </p>
                 <p className="mt-1 text-xs text-gray-600">
                   Perlu verifikasi jadwal &amp; ketersediaan
@@ -316,7 +365,7 @@ export default function AdminDashboardPage() {
                   Pendapatan Terkonfirmasi
                 </p>
                 <p className="mt-2 text-2xl font-bold text-emerald-700">
-                  Rp {totalPendapatan.toLocaleString('id-ID')}
+                  Rp {totalPendapatan.toLocaleString("id-ID")}
                 </p>
                 <p className="mt-1 text-xs text-gray-600">
                   Status confirmed, ongoing &amp; completed
@@ -338,14 +387,14 @@ export default function AdminDashboardPage() {
                     Manajemen Booking &amp; Jadwal →
                   </h2>
                   <p className="text-sm text-gray-600 leading-relaxed">
-                    Konfirmasi pesanan baru, tandai unit sedang disewa, atau selesaikan
-                    pengembalian perangkat HT setelah acara selesai.
+                    Konfirmasi pesanan baru, tandai unit sedang disewa, atau
+                    selesaikan pengembalian perangkat HT setelah acara selesai.
                   </p>
                 </div>
                 <div className="text-xs font-semibold text-[#173D2D]">
                   {pendingBooking > 0
                     ? `${pendingBooking} pesanan menunggu tindakan`
-                    : 'Buka daftar penyewaan'}
+                    : "Buka daftar penyewaan"}
                 </div>
               </Link>
 
@@ -361,12 +410,13 @@ export default function AdminDashboardPage() {
                     Kelola Unit &amp; Stok HT →
                   </h2>
                   <p className="text-sm text-gray-600 leading-relaxed">
-                    Tambah tipe perangkat atau paket HT baru, sesuaikan jumlah stok armada
-                    tersedia, dan perbarui tarif sewa harian.
+                    Tambah tipe perangkat atau paket HT baru, sesuaikan jumlah
+                    stok armada tersedia, dan perbarui tarif sewa harian.
                   </p>
                 </div>
                 <div className="text-xs font-semibold text-[#173D2D]">
-                  {totalJenisHt} tipe perangkat terdaftar ({totalStokArmada} unit)
+                  {totalJenisHt} tipe perangkat terdaftar ({totalStokArmada}{" "}
+                  unit)
                 </div>
               </Link>
             </div>
@@ -408,27 +458,31 @@ export default function AdminDashboardPage() {
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {recentBookings.map((item) => {
-                        const badge = getStatusBadge(item.status_transaksi)
+                        const badge = getStatusBadge(item.status_transaksi);
                         return (
-                          <tr key={item.id_penyewaan} className="hover:bg-[#F5F6F4]/60">
+                          <tr
+                            key={item.id_penyewaan}
+                            className="hover:bg-[#F5F6F4]/60"
+                          >
                             <td className="py-3.5 pr-4 font-bold text-[#173D2D]">
                               {item.kode_penyewaan ||
                                 item.id_penyewaan.slice(0, 8).toUpperCase()}
                             </td>
                             <td className="py-3.5 pr-4">
                               <div className="font-semibold text-gray-900">
-                                {item.pelanggan?.nama_pelanggan || '-'}
+                                {item.pelanggan?.nama_pelanggan || "-"}
                               </div>
                               <div className="text-xs text-gray-500">
-                                {item.lokasi_event || '-'}
+                                {item.lokasi_event || "-"}
                               </div>
                             </td>
                             <td className="py-3.5 pr-4 text-gray-700 whitespace-nowrap">
-                              {formatTanggalIndo(item.tanggal_sewa)} –{' '}
+                              {formatTanggalIndo(item.tanggal_sewa)} –{" "}
                               {formatTanggalIndo(item.tanggal_kembali)}
                             </td>
                             <td className="py-3.5 pr-4 font-semibold text-gray-900 whitespace-nowrap">
-                              Rp {Number(item.total_biaya).toLocaleString('id-ID')}
+                              Rp{" "}
+                              {Number(item.total_biaya).toLocaleString("id-ID")}
                             </td>
                             <td className="py-3.5">
                               <span
@@ -438,7 +492,7 @@ export default function AdminDashboardPage() {
                               </span>
                             </td>
                           </tr>
-                        )
+                        );
                       })}
                     </tbody>
                   </table>
@@ -451,5 +505,5 @@ export default function AdminDashboardPage() {
 
       <Footer />
     </div>
-  )
+  );
 }

@@ -8,6 +8,35 @@ import { NextResponse, type NextRequest } from 'next/server'
 let sudahWarnSupabase = false
 
 export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const demoRole = request.cookies.get("demo_role")?.value;
+
+  // ─────────────────────────────────────────
+  // BYPASS MODE DEMO (Tanpa Login Supabase)
+  // ─────────────────────────────────────────
+  if (demoRole === "admin") {
+    if (pathname === "/login") {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/admin";
+      return NextResponse.redirect(redirectUrl);
+    }
+    return NextResponse.next({ request });
+  }
+
+  if (demoRole === "customer") {
+    if (pathname.startsWith("/admin")) {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/katalog";
+      return NextResponse.redirect(redirectUrl);
+    }
+    if (pathname === "/login") {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/katalog";
+      return NextResponse.redirect(redirectUrl);
+    }
+    return NextResponse.next({ request });
+  }
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
@@ -45,8 +74,6 @@ export async function proxy(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  const { pathname } = request.nextUrl;
 
   // ─────────────────────────────────────────
   // ATURAN 1: Halaman yang butuh login

@@ -31,6 +31,12 @@ function LoginFormContent() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [infoMsg, setInfoMsg] = useState<string | null>(null)
 
+  function handleDemoAccess(targetRole: "customer" | "admin") {
+    document.cookie = `demo_role=${targetRole}; path=/; max-age=86400`;
+    localStorage.setItem("demo_role", targetRole);
+    window.location.href = targetRole === "admin" ? "/admin" : "/katalog";
+  }
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setErrorMsg(null)
@@ -67,7 +73,6 @@ function LoginFormContent() {
           }
         }
 
-        // Validasi jika user masuk lewat tab Admin tapi rolenya bukan admin
         if (portal === 'admin' && userRole !== 'admin') {
           await supabase.auth.signOut()
           setErrorMsg(
@@ -149,21 +154,21 @@ function LoginFormContent() {
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-semibold tracking-wide text-orange-300 mb-4">
               <span className="w-2 h-2 rounded-full bg-[#FF791A]" />
-              {portal === 'admin'
-                ? 'PORTAL ADMIN PIPHT RENT'
-                : 'AKUN PENYEWA PIPHT RENT'}
+              {portal === "admin"
+                ? "PORTAL ADMIN PIPHT RENT"
+                : "AKUN PENYEWA PIPHT RENT"}
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
-              {portal === 'admin'
-                ? 'Masuk ke Dashboard Admin'
-                : mode === 'login'
-                  ? 'Masuk ke Akun Penyewa'
-                  : 'Daftar Akun Penyewa'}
+              {portal === "admin"
+                ? "Masuk ke Dashboard Admin"
+                : mode === "login"
+                  ? "Masuk ke Akun Penyewa"
+                  : "Daftar Akun Penyewa"}
             </h1>
             <p className="mt-2 text-sm sm:text-base text-white/80 max-w-xl">
-              {portal === 'admin'
-                ? 'Kelola stok perangkat HT, konfirmasi pesanan penyewaan, dan pantau transaksi operasional.'
-                : 'Kelola pemesanan unit Handy Talky, pantau jadwal event, dan akses riwayat sewa PIPHT RENT.'}
+              {portal === "admin"
+                ? "Kelola stok perangkat HT, konfirmasi pesanan penyewaan, dan pantau transaksi operasional."
+                : "Kelola pemesanan unit Handy Talky, pantau jadwal event, dan akses riwayat sewa PIPHT RENT."}
             </p>
           </div>
         </section>
@@ -171,6 +176,29 @@ function LoginFormContent() {
         <section className="py-12 sm:py-16">
           <div className="max-w-lg mx-auto px-4 sm:px-6">
             <div className="bg-white rounded-2xl border border-gray-200/80 shadow-xs p-6 sm:p-8">
+              {/* Akses Cepat Mode Demo */}
+              <div className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200">
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-900 mb-2.5">
+                  Akses Cepat Mode Demo (Tanpa Login)
+                </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => handleDemoAccess("customer")}
+                    className="py-2.5 px-3 rounded-lg bg-[#FF791A] hover:bg-[#E5650B] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    Demo Customer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDemoAccess("admin")}
+                    className="py-2.5 px-3 rounded-lg bg-[#173D2D] hover:bg-[#22543F] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    Demo Admin
+                  </button>
+                </div>
+              </div>
+
               {/* Pilihan Portal: Customer vs Admin */}
               <div className="mb-4">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-2">
@@ -180,14 +208,14 @@ function LoginFormContent() {
                   <button
                     type="button"
                     onClick={() => {
-                      setPortal('customer')
-                      setErrorMsg(null)
-                      setInfoMsg(null)
+                      setPortal("customer");
+                      setErrorMsg(null);
+                      setInfoMsg(null);
                     }}
                     className={`py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                      portal === 'customer'
-                        ? 'bg-[#FF791A] text-white shadow-xs'
-                        : 'text-gray-700 hover:text-[#173D2D]'
+                      portal === "customer"
+                        ? "bg-[#FF791A] text-white shadow-xs"
+                        : "text-gray-700 hover:text-[#173D2D]"
                     }`}
                   >
                     Penyewa / Customer
@@ -195,15 +223,15 @@ function LoginFormContent() {
                   <button
                     type="button"
                     onClick={() => {
-                      setPortal('admin')
-                      setMode('login')
-                      setErrorMsg(null)
-                      setInfoMsg(null)
+                      setPortal("admin");
+                      setMode("login");
+                      setErrorMsg(null);
+                      setInfoMsg(null);
                     }}
                     className={`py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                      portal === 'admin'
-                        ? 'bg-[#173D2D] text-white shadow-xs'
-                        : 'text-gray-700 hover:text-[#173D2D]'
+                      portal === "admin"
+                        ? "bg-[#173D2D] text-white shadow-xs"
+                        : "text-gray-700 hover:text-[#173D2D]"
                     }`}
                   >
                     Admin Pengelola
@@ -212,19 +240,19 @@ function LoginFormContent() {
               </div>
 
               {/* Tab Masuk / Daftar (khusus Customer) */}
-              {portal === 'customer' ? (
+              {portal === "customer" ? (
                 <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#F5F6F4] border border-gray-200/70 mb-6">
                   <button
                     type="button"
                     onClick={() => {
-                      setMode('login')
-                      setErrorMsg(null)
-                      setInfoMsg(null)
+                      setMode("login");
+                      setErrorMsg(null);
+                      setInfoMsg(null);
                     }}
                     className={`py-2.5 px-4 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
-                      mode === 'login'
-                        ? 'bg-[#173D2D] text-white shadow-xs'
-                        : 'text-gray-700 hover:text-[#173D2D]'
+                      mode === "login"
+                        ? "bg-[#173D2D] text-white shadow-xs"
+                        : "text-gray-700 hover:text-[#173D2D]"
                     }`}
                   >
                     Masuk
@@ -232,14 +260,14 @@ function LoginFormContent() {
                   <button
                     type="button"
                     onClick={() => {
-                      setMode('register')
-                      setErrorMsg(null)
-                      setInfoMsg(null)
+                      setMode("register");
+                      setErrorMsg(null);
+                      setInfoMsg(null);
                     }}
                     className={`py-2.5 px-4 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
-                      mode === 'register'
-                        ? 'bg-[#173D2D] text-white shadow-xs'
-                        : 'text-gray-700 hover:text-[#173D2D]'
+                      mode === "register"
+                        ? "bg-[#173D2D] text-white shadow-xs"
+                        : "text-gray-700 hover:text-[#173D2D]"
                     }`}
                   >
                     Daftar Akun
@@ -247,7 +275,7 @@ function LoginFormContent() {
                 </div>
               ) : (
                 <div className="mb-6 rounded-xl bg-[#173D2D]/5 border border-[#173D2D]/15 px-4 py-3 text-xs text-[#173D2D]">
-                  Gunakan email dan kata sandi akun yang terdaftar dengan role{' '}
+                  Gunakan email dan kata sandi akun yang terdaftar dengan role{" "}
                   <span className="font-bold">admin</span>.
                 </div>
               )}
@@ -265,7 +293,7 @@ function LoginFormContent() {
               )}
 
               <form onSubmit={handleSubmit} className="space-y-4">
-                {portal === 'customer' && mode === 'register' && (
+                {portal === "customer" && mode === "register" && (
                   <>
                     <div>
                       <label
@@ -319,7 +347,7 @@ function LoginFormContent() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={
-                      portal === 'admin' ? 'admin@pipht.com' : 'nama@email.com'
+                      portal === "admin" ? "admin@pipht.com" : "nama@email.com"
                     }
                     className="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-[#173D2D] focus:outline-none focus:ring-2 focus:ring-[#173D2D]/15"
                   />
@@ -348,20 +376,20 @@ function LoginFormContent() {
                   type="submit"
                   disabled={loading}
                   className={`w-full mt-2 inline-flex items-center justify-center rounded-lg text-white font-semibold py-3 px-5 text-sm sm:text-base transition-colors cursor-pointer disabled:opacity-60 ${
-                    portal === 'admin'
-                      ? 'bg-[#173D2D] hover:bg-[#22543F]'
-                      : 'bg-[#FF791A] hover:bg-[#E5650B]'
+                    portal === "admin"
+                      ? "bg-[#173D2D] hover:bg-[#22543F]"
+                      : "bg-[#FF791A] hover:bg-[#E5650B]"
                   }`}
                 >
                   {loading
-                    ? mode === 'login'
-                      ? 'Memproses Masuk...'
-                      : 'Mendaftarkan Akun...'
-                    : portal === 'admin'
-                      ? 'Masuk sebagai Admin'
-                      : mode === 'login'
-                        ? 'Masuk Sekarang'
-                        : 'Buat Akun Baru'}
+                    ? mode === "login"
+                      ? "Memproses Masuk..."
+                      : "Mendaftarkan Akun..."
+                    : portal === "admin"
+                      ? "Masuk sebagai Admin"
+                      : mode === "login"
+                        ? "Masuk Sekarang"
+                        : "Buat Akun Baru"}
                 </button>
               </form>
 
@@ -386,7 +414,7 @@ function LoginFormContent() {
 
       <Footer />
     </div>
-  )
+  );
 }
 
 export default function LoginPage() {

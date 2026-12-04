@@ -140,6 +140,18 @@ export default function AdminBookingPage() {
 
     async function initAdminBooking() {
       setCheckingAuth(true);
+
+      // Izinkan akses langsung jika masuk lewat tombol Demo Admin
+      if (
+        typeof window !== "undefined" &&
+        localStorage.getItem("demo_role") === "admin"
+      ) {
+        setAuthorized(true);
+        setCheckingAuth(false);
+        await fetchBookings();
+        return;
+      }
+
       const { data: authData } = await supabase.auth.getUser();
       const user = authData.user;
 

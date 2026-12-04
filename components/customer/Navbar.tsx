@@ -26,6 +26,18 @@ export default function Navbar() {
     let active = true;
 
     async function loadSession() {
+      // Cek sesi mode demo terlebih dahulu
+      if (typeof window !== "undefined") {
+        const demoRole = localStorage.getItem("demo_role");
+        if (demoRole === "admin" || demoRole === "customer") {
+          setUserId(`demo-${demoRole}`);
+          setDisplayName(demoRole === "admin" ? "Admin Demo" : "Customer Demo");
+          setRole(demoRole);
+          setAuthLoaded(true);
+          return;
+        }
+      }
+
       const { data: authData } = await supabase.auth.getUser();
       const user = authData.user;
 
@@ -76,13 +88,17 @@ export default function Navbar() {
   }, [supabase]);
 
   async function handleLogout() {
+    if (typeof window !== "undefined") {
+      document.cookie = "demo_role=; path=/; max-age=0"; // <--- TAMBAHKAN BARIS INI
+      localStorage.removeItem("demo_role");
+    }
     await supabase.auth.signOut();
     setMenuTerbuka(false);
     setUserId(null);
     setDisplayName(null);
     setRole(null);
     router.refresh();
-    router.push("/login");
+    window.location.href = "/login";
   }
 
   return (
